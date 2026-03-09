@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>パワポカラオケ</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #000; /* プレゼンらしく背景を真っ黒に */
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+        }
+
+        /* スライド表示エリア */
+        #slide-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 5rem;
+            margin-bottom: 20px;
+        }
+
+        p {
+            font-size: 2rem;
+            color: #ccc;
+        }
+
+        /* 画像を画面いっぱいに拡大する設定 */
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 縦横比を維持したまま、画面の限界まで拡大 */
+        }
+
+        /* コントロールパネル */
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            background-color: #333;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 5px;
+            cursor: pointer;
+            opacity: 0.3; /* 普段は目立たないように少し薄く */
+            transition: opacity 0.3s, background-color 0.3s;
+        }
+
+        button:hover {
+            opacity: 1;
+            background-color: #555;
+        }
+
+        /* 残り枚数表示 */
+        #status {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #555;
+            font-size: 1rem;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="status">残り画像: <span id="remaining-count">0</span>枚</div>
+
+    <div id="slide-container" onclick="nextSlide()">
+        </div>
+
+    <div id="controls">
+        <button onclick="resetImages(event)">画像リセット</button>
+    </div>
+
+    <script>
+        // ==========================================
+        // 【設定】使用する画像URLのリスト（.jpg, .png, .webp, .avifなどに対応）
+        // ==========================================
+        const initialImages = [
+            "https://i.pinimg.com/avif/736x/22/98/50/229850ab2b6f5a34c93f2443c4fdd33c.avf",
+            "https://i.pinimg.com/736x/55/3f/25/553f2595d706fd29862c81d2b00ab721.jpg",
+            "https://i.pinimg.com/736x/7f/72/f1/7f72f1f1aeac9fced5701c221d1f723b.jpg",
+            "https://i.pinimg.com/1200x/c9/6a/dd/c96add8af734609b91d9005dac8c0c37.jpg",
+            "https://i.pinimg.com/736x/9a/97/ab/9a97abb319b11faef4bea00b467b34a2.jpg",
+            "https://i.pinimg.com/736x/4e/2f/18/4e2f1887c2bda3dc08152a200b305b1d.jpg",
+            "https://i.pinimg.com/736x/93/32/e9/9332e993bb42892941ea44d5711f9b02.jpg",
+            "https://i.pinimg.com/736x/14/a8/e6/14a8e63f34b2f4fd50facb5f57a4c5cb.jpg",
+            "https://i.pinimg.com/1200x/61/2e/e4/612ee47c2b578e77f6d1a12d1b2fc91a.jpg",
+            "https://i.pinimg.com/avif/736x/a7/79/56/a779565a0a8f8773a729a1a45147197c.avf",
+            "https://i.pinimg.com/736x/23/6a/00/236a0088eb8f9b4747c0f214b99ed012.jpg",
+            "https://i.pinimg.com/avif/736x/d1/03/ac/d103ac5e1af1ec57b6a23d65a1d643e7.avf",
+            "https://i.pinimg.com/avif/736x/b0/75/d6/b075d6a344ec15a20be735e688370508.avf",
+            "https://i.pinimg.com/avif/736x/7d/88/76/7d887621c80e97bb006c5027b9b09c32.avf",
+            "https://i.pinimg.com/avif/1200x/03/eb/5b/03eb5bfc37d8f465518a3907e47b1e48.avf",
+            "https://i.pinimg.com/avif/1200x/28/e9/3d/28e93d12d3a404118f124c3a3b10be64.avf",
+            "https://i.pinimg.com/736x/4a/11/3c/4a113cfdf80426948e6ea49bc6c76306.jpg",
+            "https://i.pinimg.com/avif/736x/14/f0/56/14f0568586910eb4787b06f3919ad566.avf",
+            "https://i.pinimg.com/avif/736x/59/77/59/5977592d0876a0b131a982293e2300ff.avf",
+            "https://i.pinimg.com/avif/736x/40/db/04/40db048883318d97dd6a0b8445815e29.avf",
+            "https://i.pinimg.com/736x/1f/63/7f/1f637f46d93c423a42d7febc8c6ac58c.jpg",
+            "https://i.pinimg.com/736x/90/05/bf/9005bfa156f1f56fb2ac661101d748a5.jpg",
+            "https://i.pinimg.com/736x/d5/13/81/d5138139ba1fada871ab0b449c7a5bc0.jpg",
+            "https://i.pinimg.com/736x/dd/46/5a/dd465a9c49b44746c374e3ba2b87b66d.jpg",
+            "https://i.pinimg.com/736x/82/82/59/82825943dddf8672b5d112e0ebb5e10a.jpg",
+            "https://i.pinimg.com/736x/96/0f/9f/960f9f4ae71d5852a3e81be9301f757a.jpg",
+            "https://i.pinimg.com/avif/736x/b8/ab/c7/b8abc7a6ab543176850702ee958f4413.avf",
+            "https://i.pinimg.com/avif/736x/a3/0a/8f/a30a8f2c0cf706b51e97f19585b67991.avf",
+            "https://i.pinimg.com/avif/736x/96/b0/25/96b02561ceaebe5dd3032a36cc41cded.avf"
+        ];
+
+        let availableImages = [...initialImages];
+        let currentPresentationImages = [];
+        let currentStep = 0; 
+        
+        const slideContainer = document.getElementById('slide-container');
+        const countDisplay = document.getElementById('remaining-count');
+
+        function preparePresentation() {
+            currentStep = 0;
+            currentPresentationImages = [];
+            
+            if (availableImages.length < 3) {
+                alert("画像が足りなくなりました。リストをリセットして最初から補充します。");
+                availableImages = [...initialImages];
+            }
+
+            for (let i = 0; i < 3; i++) {
+                const randomIndex = Math.floor(Math.random() * availableImages.length);
+                const selectedImage = availableImages.splice(randomIndex, 1)[0];
+                currentPresentationImages.push(selectedImage);
+            }
+            updateDisplay();
+        }
+
+        function nextSlide() {
+            if (currentStep === 4) {
+                preparePresentation();
+            } else {
+                currentStep++;
+                updateDisplay();
+            }
+        }
+
+        function updateDisplay() {
+            countDisplay.innerText = availableImages.length;
+
+            if (currentStep === 0) {
+                slideContainer.innerHTML = `
+                    <h1>パワポカラオケ</h1>
+                    <p>クリック、またはスペースキーで開始</p>
+                `;
+            } else if (currentStep >= 1 && currentStep <= 3) {
+                const imageUrl = currentPresentationImages[currentStep - 1];
+                slideContainer.innerHTML = `<img src="${imageUrl}" alt="スライド画像 ${currentStep}">`;
+            } else if (currentStep === 4) {
+                slideContainer.innerHTML = `
+                    <h1>発表終了</h1>
+                    <p>お疲れ様でした！<br><br>クリックして次のプレゼンターへ</p>
+                `;
+            }
+        }
+
+        function resetImages(event) {
+            event.stopPropagation();
+            if(confirm("使用済みの画像履歴をリセットし、すべての画像を再び使えるようにしますか？")) {
+                availableImages = [...initialImages];
+                preparePresentation();
+            }
+        }
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'Enter') {
+                nextSlide();
+            }
+        });
+
+        preparePresentation();
+    </script>
+</body>
+</html>
